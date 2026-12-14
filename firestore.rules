@@ -1,0 +1,269 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'tuas3154@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Admin registry
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(adminUid)
+        && incoming().keys().hasAll(['email', 'role', 'createdAt'])
+        && incoming().keys().hasOnly(['email', 'role', 'createdAt'])
+        && incoming().email is string && incoming().email.size() >= 3 && incoming().email.size() <= 160
+        && incoming().role == 'admin'
+        && incoming().createdAt == request.time;
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    // Products validation
+    function isValidProduct(data) {
+      return data.keys().hasAll(['name', 'category', 'description', 'priceEtb', 'unitLabel', 'imageUrl', 'featured', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'category', 'description', 'priceEtb', 'unitLabel', 'imageUrl', 'featured', 'active', 'isA4Sticker', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.description is string && data.description.size() <= 1000
+        && (data.priceEtb == null || (data.priceEtb is number && data.priceEtb >= 0 && data.priceEtb <= 10000000))
+        && data.unitLabel is string && data.unitLabel.size() <= 40
+        && data.imageUrl is string && data.imageUrl.size() <= 500
+        && data.featured is bool
+        && data.active is bool
+        && (!('isA4Sticker' in data) || data.isA4Sticker is bool);
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'description', 'priceEtb', 'unitLabel', 'imageUrl', 'featured', 'active', 'isA4Sticker', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Categories validation
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'description', 'sortOrder', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'description', 'sortOrder', 'active', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 64
+        && data.description is string && data.description.size() <= 300
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.active is bool;
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create, update: if isAdmin()
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // Services validation
+    function isValidService(data) {
+      return data.keys().hasAll(['name', 'shortDescription', 'details', 'imageUrl', 'categoryName', 'sortOrder', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'shortDescription', 'details', 'imageUrl', 'categoryName', 'sortOrder', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.shortDescription is string && data.shortDescription.size() <= 400
+        && data.details is string && data.details.size() <= 2000
+        && data.imageUrl is string && data.imageUrl.size() <= 500
+        && data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 64
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 100;
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create, update: if isAdmin()
+        && isValidId(serviceId)
+        && isValidService(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    // Site settings validation
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['heroHeading', 'heroIntro', 'whyChooseUs', 'contactInfo', 'deliveryConfig', 'paymentMethods', 'updatedAt'])
+        && data.keys().hasOnly(['heroHeading', 'heroIntro', 'whyChooseUs', 'contactInfo', 'deliveryConfig', 'paymentMethods', 'updatedAt'])
+        && data.heroHeading is string && data.heroHeading.size() >= 1 && data.heroHeading.size() <= 160
+        && data.heroIntro is string && data.heroIntro.size() <= 600
+        && data.whyChooseUs is list && data.whyChooseUs.size() <= 8
+        && (data.whyChooseUs.size() == 0 || data.whyChooseUs[0] is map)
+        && data.contactInfo is map
+        && data.contactInfo.keys().hasAll(['phone', 'email', 'address', 'workingHours'])
+        && data.contactInfo.keys().hasOnly(['phone', 'email', 'address', 'workingHours'])
+        && data.contactInfo.phone is string && data.contactInfo.phone.size() <= 80
+        && data.contactInfo.email is string && data.contactInfo.email.size() <= 160
+        && data.contactInfo.address is string && data.contactInfo.address.size() <= 240
+        && data.contactInfo.workingHours is string && data.contactInfo.workingHours.size() <= 160
+        && data.deliveryConfig is map
+        && data.deliveryConfig.keys().hasAll(['pricingMode', 'baseFeeEtb', 'perKmFeeEtb', 'notes', 'tiers'])
+        && data.deliveryConfig.keys().hasOnly(['pricingMode', 'baseFeeEtb', 'perKmFeeEtb', 'notes', 'tiers'])
+        && data.deliveryConfig.pricingMode in ['per_km', 'tiers']
+        && (data.deliveryConfig.baseFeeEtb == null || (data.deliveryConfig.baseFeeEtb is number && data.deliveryConfig.baseFeeEtb >= 0 && data.deliveryConfig.baseFeeEtb <= 100000))
+        && (data.deliveryConfig.perKmFeeEtb == null || (data.deliveryConfig.perKmFeeEtb is number && data.deliveryConfig.perKmFeeEtb >= 0 && data.deliveryConfig.perKmFeeEtb <= 100000))
+        && data.deliveryConfig.notes is string && data.deliveryConfig.notes.size() <= 400
+        && data.deliveryConfig.tiers is list && data.deliveryConfig.tiers.size() <= 12
+        && (data.deliveryConfig.tiers.size() == 0 || data.deliveryConfig.tiers[0] is map)
+        && data.paymentMethods is list && data.paymentMethods.size() >= 1 && data.paymentMethods.size() <= 12
+        && data.paymentMethods[0] is map;
+    }
+
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && isValidSiteSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && isValidSiteSettings(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['heroHeading', 'heroIntro', 'whyChooseUs', 'contactInfo', 'deliveryConfig', 'paymentMethods', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // Orders validation (PII protected)
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'customerName', 'customerPhone', 'customerEmail',
+          'items', 'subtotalEtb', 'hasUnpricedItems', 'fulfillmentType',
+          'deliveryDistanceKm', 'deliveryAddress', 'deliveryFeeEtb', 'totalEtb',
+          'paymentMethod', 'instructions', 'attachments', 'status',
+          'web3formsSynced', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderNumber', 'customerName', 'customerPhone', 'customerEmail',
+          'items', 'subtotalEtb', 'hasUnpricedItems', 'fulfillmentType',
+          'deliveryDistanceKm', 'deliveryAddress', 'deliveryFeeEtb', 'totalEtb',
+          'paymentMethod', 'instructions', 'attachments', 'status',
+          'web3formsSynced', 'createdAt', 'updatedAt'
+        ])
+        && data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 32 && data.orderNumber.matches('^EA-[A-Z0-9\\-]+$')
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 40
+        && data.customerEmail is string && data.customerEmail.size() <= 160
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 50
+        && data.items[0] is map
+        && data.items[0].keys().hasAll(['productId', 'name', 'category', 'quantity', 'unitPriceEtb'])
+        && data.items[0].keys().hasOnly(['productId', 'name', 'category', 'quantity', 'unitPriceEtb'])
+        && data.items[0].productId is string && data.items[0].productId.size() <= 128
+        && data.items[0].name is string && data.items[0].name.size() >= 1 && data.items[0].name.size() <= 140
+        && data.items[0].category is string && data.items[0].category.size() >= 1 && data.items[0].category.size() <= 64
+        && data.items[0].quantity is number && data.items[0].quantity >= 1 && data.items[0].quantity <= 100000
+        && (data.items[0].unitPriceEtb == null || (data.items[0].unitPriceEtb is number && data.items[0].unitPriceEtb >= 0 && data.items[0].unitPriceEtb <= 10000000))
+        && data.subtotalEtb is number && data.subtotalEtb >= 0 && data.subtotalEtb <= 100000000
+        && data.hasUnpricedItems is bool
+        && data.fulfillmentType in ['delivery', 'pickup']
+        && (data.deliveryDistanceKm == null || (data.deliveryDistanceKm is number && data.deliveryDistanceKm >= 0 && data.deliveryDistanceKm <= 10000))
+        && data.deliveryAddress is string && data.deliveryAddress.size() <= 300
+        && (data.deliveryFeeEtb == null || (data.deliveryFeeEtb is number && data.deliveryFeeEtb >= 0 && data.deliveryFeeEtb <= 1000000))
+        && data.totalEtb is number && data.totalEtb >= 0 && data.totalEtb <= 100000000
+        && data.paymentMethod in ['Telebirr', 'CBE Birr', 'M-PESA', 'Bank Transfer', 'Other Mobile Banking', 'Cash on Delivery / Pickup']
+        && data.instructions is string && data.instructions.size() <= 2000
+        && data.attachments is list && data.attachments.size() <= 10
+        && (data.attachments.size() == 0 || (
+          data.attachments[0] is map
+          && data.attachments[0].keys().hasAll(['filename', 'url', 'mimeType', 'sizeBytes'])
+          && data.attachments[0].keys().hasOnly(['filename', 'url', 'mimeType', 'sizeBytes'])
+          && data.attachments[0].filename is string && data.attachments[0].filename.size() <= 255
+          && data.attachments[0].url is string && data.attachments[0].url.size() <= 500
+          && data.attachments[0].mimeType is string && data.attachments[0].mimeType.size() <= 120
+          && data.attachments[0].sizeBytes is number && data.attachments[0].sizeBytes >= 0 && data.attachments[0].sizeBytes <= 50000000
+        ))
+        && data.status in ['Pending', 'Confirmed', 'Processing', 'Ready', 'Completed', 'Cancelled']
+        && data.web3formsSynced is bool;
+    }
+
+    match /orders/{orderId} {
+      allow get: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().status == 'Pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deliveryFeeEtb', 'totalEtb', 'instructions', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Contact messages validation (PII protected)
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['customerName', 'email', 'phone', 'message', 'status', 'web3formsSynced', 'createdAt'])
+        && data.keys().hasOnly(['customerName', 'email', 'phone', 'message', 'status', 'web3formsSynced', 'createdAt'])
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.phone is string && data.phone.size() <= 40
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 3000
+        && data.status in ['New', 'Reviewed']
+        && data.web3formsSynced is bool;
+    }
+
+    match /contact_messages/{messageId} {
+      allow get: if isAdmin() && isValidId(messageId);
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().status == 'New'
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+  }
+}

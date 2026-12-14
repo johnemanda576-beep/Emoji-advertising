@@ -1,0 +1,339 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Catalog product offered by EMOJI ADVERTISING with ETB or admin-configured quote pricing.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "priceEtb": {
+          "type": "number",
+          "description": "Price in Ethiopian Birr (ETB), or null when set to quote/admin configuration."
+        },
+        "unitLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "isA4Sticker": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "category", "description", "priceEtb", "unitLabel", "imageUrl", "featured", "active", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Product catalog category managed by the administrator.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "description", "sortOrder", "active", "updatedAt"]
+    },
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Core service offered by EMOJI ADVERTISING.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "shortDescription": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "categoryName": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "shortDescription", "details", "imageUrl", "categoryName", "sortOrder", "updatedAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Admin-configurable website content, delivery fee settings, payment method details, and contact placeholders.",
+      "type": "object",
+      "properties": {
+        "heroHeading": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "heroIntro": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "whyChooseUs": {
+          "type": "array"
+        },
+        "contactInfo": {
+          "type": "object"
+        },
+        "deliveryConfig": {
+          "type": "object"
+        },
+        "paymentMethods": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["heroHeading", "heroIntro", "whyChooseUs", "contactInfo", "deliveryConfig", "paymentMethods", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order submitted through EMOJI ADVERTISING checkout.",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^EA-[A-Z0-9-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 40
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "items": {
+          "type": "array"
+        },
+        "subtotalEtb": {
+          "type": "number"
+        },
+        "hasUnpricedItems": {
+          "type": "boolean"
+        },
+        "fulfillmentType": {
+          "type": "string",
+          "enum": ["delivery", "pickup"]
+        },
+        "deliveryDistanceKm": {
+          "type": "number"
+        },
+        "deliveryAddress": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "deliveryFeeEtb": {
+          "type": "number"
+        },
+        "totalEtb": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Telebirr", "CBE Birr", "M-PESA", "Bank Transfer", "Other Mobile Banking", "Cash on Delivery / Pickup"]
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "attachments": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Confirmed", "Processing", "Ready", "Completed", "Cancelled"]
+        },
+        "web3formsSynced": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderNumber",
+        "customerName",
+        "customerPhone",
+        "customerEmail",
+        "items",
+        "subtotalEtb",
+        "hasUnpricedItems",
+        "fulfillmentType",
+        "deliveryDistanceKm",
+        "deliveryAddress",
+        "deliveryFeeEtb",
+        "totalEtb",
+        "paymentMethod",
+        "instructions",
+        "attachments",
+        "status",
+        "web3formsSynced",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Contact form inquiry stored alongside Web3Forms submission.",
+      "type": "object",
+      "properties": {
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Reviewed"]
+        },
+        "web3formsSynced": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["customerName", "email", "phone", "message", "status", "web3formsSynced", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Administrator registry entry keyed by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public product catalog items managed by administrators."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Product catalog categories managed by administrators."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "The five EMOJI ADVERTISING service offerings."
+    },
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Public site content, delivery fee configuration, payment details, and contact info."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders containing PII; create-only for customers, read/update/delete restricted to admins."
+    },
+    "/contact_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Contact messages containing PII; create-only for visitors, read/update/delete restricted to admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin UIDs."
+    }
+  }
+}

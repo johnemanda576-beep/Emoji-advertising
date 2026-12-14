@@ -1,0 +1,6 @@
+{
+  "name": "EMOJI ADVERTISING",
+  "description": "Modern advertising, banner printing, stickers, stationery, and graphic design platform for EMOJI ADVERTISING.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
